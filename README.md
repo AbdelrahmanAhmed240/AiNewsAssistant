@@ -2,7 +2,7 @@
 
 An AI-powered news assistant that helps users discover and understand the latest news from around the world.
 
-Users can search for current news using natural-language questions, explore news by specific topics, or find news related to a particular country, city, or region. The agent selects the appropriate search tool and presents relevant results with summaries and original source links.
+Users can search for current news using natural-language questions, explore news by specific topics, find news related to a particular country, city, or region, and ask follow-up questions. The **LlamaIndex `FunctionAgent`** automatically selects the appropriate search tool, maintains conversation memory (`Context` + `ChatMemoryBuffer`), and presents summaries with original source links.
 
 ## 1. Use Case
 
@@ -35,19 +35,19 @@ The agent has access to three main tools.
 **Tool 1: `live_news_search`**
 
 - **Description:** Searches for current news using natural-language queries or questions.
-- **Input:** `query` (string).
-- **Output:** Relevant news articles and search results.
+- **Input:** `query` (string), `top_k` (int, default `3`, max `5`).
+- **Output:** Relevant news articles with extracted content and metadata.
 
 **Tool 2: `news_by_topics`**
 
 - **Description:** Searches for recent news about specific subjects, such as politics, technology, sports, and business.
-- **Input:** `topic` (string).
+- **Input:** `topic` (string), `top_k` (int, default `3`, max `5`).
 - **Output:** News articles related to the requested topic.
 
 **Tool 3: `news_by_location`**
 
 - **Description:** Searches for news related to a specific country, city, or geographical region.
-- **Input:** `location` (string).
+- **Input:** `location` (string), `top_k` (int, default `3`, max `5`).
 - **Output:** News articles related to the requested location.
 
 ## 4. System Prompt
@@ -78,3 +78,18 @@ Tone:
 Be neutral, objective, professional, and concise.
 Avoid sensationalism and political bias.
 ```
+
+## 5. How to Run
+
+1. Install dependencies:
+   ```bash
+   pip install -r requirements.txt
+   ```
+2. Add your Groq API key to `.env`:
+   ```env
+   GROQ_API_KEY=your_groq_api_key_here
+   ```
+3. Run the Streamlit app:
+   ```bash
+   streamlit run app.py
+   ```

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "9a2f322b-aefb-4d7f-98ed-2da1ac645b81",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "C:\\Users\\Home\\Desktop\\AiNewsAssistant\\.archify\\workflow-ai-news-assistant-20261130-161655\\candidate.json",
+  "output": "C:\\Users\\Home\\Desktop\\AiNewsAssistant\\.archify\\workflow-ai-news-assistant-20261130-161655\\ai-news-assistant.html",
+  "specification": {
+    "sha256": "b5e4e135c8192a57cffb982ba8158e493f7c5e4cf6c08019e1d19de39400d603",
+    "bytes": 3885
+  },
+  "artifact": {
+    "sha256": "c9bcd7dbae61165b8eb36864b6643bdce185c5b376aafa63fb49f2c914ae0385",
+    "bytes": 823209
+  }
+}

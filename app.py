@@ -1,23 +1,23 @@
-
 import random
 import streamlit as st
-
+from agent.search_agent import (
+    ask_agent,
+    create_agent_context,
+    create_agent_memory,
+    create_news_agent,
+)
 from tools.news_search import fetch_latest_headlines
-from tools.live_news import live_news_search
-from tools.topic_news import news_by_topics
-from tools.location_news import news_by_location
-
 
 # Page configuration
 st.set_page_config(
     page_title="AI News Assistant",
     page_icon="📰",
-    layout="wide"
+    layout="wide",
 )
 
-
 # Styling
-st.markdown("""
+st.markdown(
+    """
 <style>
 .stApp { background: #f5f7fc; }
 .block-container { max-width: 1150px; padding-top: 2rem; }
@@ -42,29 +42,30 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
     font-weight: 600;
 }
 </style>
-""", unsafe_allow_html=True)
-
+""",
+    unsafe_allow_html=True,
+)
 
 # Header
-st.markdown("""
+st.markdown(
+    """
 <div class="hero">
     <h1>📰 AI News Assistant</h1>
     <p>Stay informed. Explore stories. Understand the world with AI.</p>
 </div>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
 
-
-# Homepage headlines
+# Homepage headlines (preserved)
 @st.cache_data(ttl=600, show_spinner=False)
 def get_headlines():
     return fetch_latest_headlines()
-
 
 if "featured" not in st.session_state:
     with st.spinner("Discovering the latest headlines..."):
         news = get_headlines()
         st.session_state.featured = random.sample(news, min(3, len(news)))
-
 
 st.subheader("✨ Latest Headlines")
 st.caption("A selection of recent stories from around the world.")
@@ -76,7 +77,6 @@ if st.button("🔄 Refresh Headlines"):
         st.session_state.featured = random.sample(news, min(3, len(news)))
 
 articles = st.session_state.featured
-
 if articles:
     columns = st.columns(len(articles))
 
@@ -93,97 +93,87 @@ if articles:
                     st.link_button(
                         "Read Full Story ↗",
                         article["url"],
-                        use_container_width=True
+                        use_container_width=True,
                     )
 else:
     st.info("No headlines available. Try refreshing later.")
 
+# Initialize per-user agent, context, and memory
+def init_chat_session():
+    if "agent" not in st.session_state:
+        st.session_state.agent = create_news_agent()
+        st.session_state.ctx = create_agent_context(st.session_state.agent)
+        st.session_state.memory = create_agent_memory(st.session_state.agent)
 
-# Display search results
-def display_articles(articles):
-    if not articles:
-        st.info("No articles found. Try another search.")
-        return
+if "messages" not in st.session_state:
+    st.session_state.messages = []
 
-    st.success(f"Found {len(articles)} articles.")
-
-    for article in articles:
-        with st.container(border=True):
-            st.subheader(article.get("title", "Untitled Article"))
-
-            source = article.get("source", "News")
-            published = article.get("published")
-            st.caption(f"{source}" + (f" • {published}" if published else ""))
-
-            summary = article.get("summary")
-
-            if isinstance(summary, dict):
-                st.write(summary.get("short_summary", "No summary available."))
-
-                points = summary.get("key_points", [])
-                if points:
-                    with st.expander("Key Points"):
-                        for point in points:
-                            st.write(f"• {point}")
-            else:
-                st.write("No summary available for this article.")
-
-            if article.get("url"):
-                st.link_button("Read Original Article ↗", article["url"])
-
-
-# Reusable search panel
-def search_panel(title, placeholder, key, search_function):
-    st.subheader(title)
-
-    with st.form(key=f"{key}_form"):
-        query = st.text_input("Enter your search", placeholder=placeholder)
-        submitted = st.form_submit_button("🔎 Search", use_container_width=True)
-
-    result_key = f"{key}_results"
-
-    if submitted:
-        if query.strip():
-            with st.spinner("Searching news and generating summaries..."):
-                st.session_state[result_key] = search_function(query.strip())
-        else:
-            st.warning("Please enter a search query.")
-
-    if result_key in st.session_state:
-        display_articles(st.session_state[result_key])
-
-
-# Search section
+# Chat section
 st.divider()
-st.subheader("🔎 Explore the News")
-st.caption("Find stories by keyword, topic, or location.")
 
-tab1, tab2, tab3 = st.tabs([
-    "🌍 General News",
-    "🏷️ Topics",
-    "📍 Location"
-])
+header_col, action_col = st.columns([4, 1])
+with header_col:
+    st.subheader("💬 AI News Assistant Chat")
+    st.caption(
+        "Ask about current news, topics, or locations — and ask follow-up questions."
+    )
+with action_col:
+    if st.button("🗑️ Clear Conversation", use_container_width=True):
+        st.session_state.messages = []
+        if "agent" in st.session_state:
+            st.session_state.ctx = create_agent_context(st.session_state.agent)
+            st.session_state.memory = create_agent_memory(st.session_state.agent)
+        st.rerun()
 
-with tab1:
-    search_panel(
-        "Search the News",
-        "e.g. Latest AI developments",
-        "general",
-        live_news_search
+if not st.session_state.messages:
+    st.info(
+        'Try asking: "Show me the latest AI news", "What\'s happening in Egypt?", '
+        'or "Compare the latest AI developments in Egypt and France".'
     )
 
-with tab2:
-    search_panel(
-        "Explore a Topic",
-        "e.g. Artificial Intelligence",
-        "topic",
-        news_by_topics
+# Display chat history
+for msg in st.session_state.messages:
+    with st.chat_message(msg["role"]):
+        st.markdown(msg["content"])
+
+# Chat input + No. of Articles selector beside the send bar
+input_col, topk_col = st.columns([5, 1.4], vertical_alignment="bottom")
+with input_col:
+    user_prompt = st.chat_input("Ask about the latest news, a topic, or a location...")
+with topk_col:
+    top_k = st.selectbox(
+        "No. of Articles",
+        options=[1, 2, 3, 4, 5],
+        index=2,
+        help="Choose how many articles the assistant retrieves per search (1–5).",
+        format_func=lambda n: f"📰 {n} {'Article' if n == 1 else 'Articles'}",
     )
 
-with tab3:
-    search_panel(
-        "Explore by Location",
-        "e.g. Egypt or London",
-        "location",
-        news_by_location
-    )
+if user_prompt and user_prompt.strip():
+    clean_prompt = user_prompt.strip()
+    st.session_state.messages.append({"role": "user", "content": clean_prompt})
+
+    with st.chat_message("user"):
+        st.markdown(clean_prompt)
+
+    with st.chat_message("assistant"):
+        with st.spinner("Searching news and analyzing articles..."):
+            try:
+                init_chat_session()
+                answer = ask_agent(
+                    st.session_state.agent,
+                    st.session_state.ctx,
+                    st.session_state.memory,
+                    clean_prompt,
+                    top_k=top_k,
+                )
+                st.markdown(answer)
+                st.session_state.messages.append(
+                    {"role": "assistant", "content": answer}
+                )
+            except Exception as e:
+                error_msg = f"Error: {e}"
+                st.error(error_msg)
+                st.session_state.messages.append(
+                    {"role": "assistant", "content": error_msg}
+                )

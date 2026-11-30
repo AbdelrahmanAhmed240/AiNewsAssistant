@@ -1,0 +1,118 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "AI News Assistant Workflow",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": ".archify/workflow-ai-news-assistant-20261130-161655/ai-news-assistant.html"
+  },
+  "lanes": [
+    { "id": "ui", "label": "Streamlit UI" },
+    { "id": "agent", "label": "FunctionAgent & Memory" },
+    { "id": "retrieval", "label": "Tools & News Retrieval" }
+  ],
+  "phases": [
+    { "id": "intake", "label": "User Input", "fromCol": 0, "toCol": 1 },
+    { "id": "reasoning", "label": "Route + Memory", "fromCol": 2, "toCol": 3, "variant": "emphasis" },
+    { "id": "execution", "label": "Fetch + Summarize", "fromCol": 4, "toCol": 5, "variant": "dashed" }
+  ],
+  "mainPath": ["user", "chat_ui", "func_agent", "news_tools", "google_rss", "extractor", "final_reply"],
+  "nodes": [
+    {
+      "id": "user",
+      "lane": "ui",
+      "col": 0,
+      "type": "external",
+      "label": "User",
+      "sublabel": "asks news question"
+    },
+    {
+      "id": "chat_ui",
+      "lane": "ui",
+      "col": 1,
+      "type": "frontend",
+      "label": "Streamlit Chat",
+      "sublabel": "app.py + session_state"
+    },
+    {
+      "id": "final_reply",
+      "lane": "ui",
+      "col": 5,
+      "type": "frontend",
+      "label": "Cited Summary",
+      "sublabel": "answer + source links"
+    },
+    {
+      "id": "func_agent",
+      "lane": "agent",
+      "col": 2,
+      "type": "backend",
+      "label": "FunctionAgent",
+      "sublabel": "Groq GPT-OSS 120B",
+      "tag": "auto tool select"
+    },
+    {
+      "id": "memory",
+      "lane": "agent",
+      "col": 3,
+      "type": "database",
+      "label": "Context + Memory",
+      "sublabel": "ChatMemoryBuffer",
+      "tag": "follow-ups"
+    },
+    {
+      "id": "news_tools",
+      "lane": "retrieval",
+      "col": 3,
+      "type": "messagebus",
+      "label": "3 News Tools",
+      "sublabel": "live / topic / location",
+      "tag": "top_k 3..5"
+    },
+    {
+      "id": "google_rss",
+      "lane": "retrieval",
+      "col": 4,
+      "type": "cloud",
+      "label": "Google News RSS",
+      "sublabel": "search_recent_news"
+    },
+    {
+      "id": "extractor",
+      "lane": "retrieval",
+      "col": 5,
+      "type": "backend",
+      "label": "Decode + Extract",
+      "sublabel": "gnews-decoder + Trafilatura"
+    }
+  ],
+  "edges": [
+    { "id": "user-to-chat", "from": "user", "to": "chat_ui", "variant": "default" },
+    { "id": "chat-to-agent", "from": "chat_ui", "to": "func_agent", "label": "ask_agent", "variant": "emphasis" },
+    { "id": "agent-to-memory", "from": "func_agent", "to": "memory", "label": "read / save", "variant": "dashed" },
+    { "id": "memory-followup", "from": "memory", "to": "final_reply", "label": "follow-up", "variant": "dashed", "role": "branch" },
+    { "id": "agent-to-tools", "from": "func_agent", "to": "news_tools", "label": "select tool(s)", "variant": "emphasis" },
+    { "id": "tools-to-rss", "from": "news_tools", "to": "google_rss", "label": "RSS query", "variant": "default" },
+    { "id": "rss-to-extractor", "from": "google_rss", "to": "extractor", "label": "concurrent", "variant": "default" },
+    { "id": "extractor-to-reply", "from": "extractor", "to": "final_reply", "label": "summarize", "variant": "emphasis", "role": "return", "fromSide": "right", "toSide": "right", "route": "outside-right", "labelSegment": 1 }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Agent & Memory",
+      "items": [
+        "GroqCloud openai/gpt-oss-120b selects tools automatically",
+        "Context + ChatMemoryBuffer keep article details for follow-ups"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Retrieval Pipeline",
+      "items": [
+        "Google News RSS fetches up to 5 articles (default 3)",
+        "gnews-decoder + Trafilatura extract text concurrently"
+      ]
+    }
+  ]
+}

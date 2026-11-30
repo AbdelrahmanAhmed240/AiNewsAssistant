@@ -1,5 +1,4 @@
 import asyncio
-import nest_asyncio
 from llama_index.core.agent.workflow import FunctionAgent
 from llama_index.core.memory import ChatMemoryBuffer
 from llama_index.core.workflow import Context
@@ -7,8 +6,6 @@ from config import get_llm
 from tools.live_news import live_news_search
 from tools.location_news import news_by_location
 from tools.topic_news import news_by_topics
-
-nest_asyncio.apply()
 
 SYSTEM_PROMPT = """
 You are an AI News Assistant. Your objective is to help users discover and understand the latest news from around the world.

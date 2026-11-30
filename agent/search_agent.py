@@ -67,6 +67,11 @@ def ask_agent(
     memory: ChatMemoryBuffer,
     user_message: str,
     top_k: int = 3,
+    loop: asyncio.AbstractEventLoop | None = None,
 ) -> str:
-    """Run one conversational turn synchronously (easy to call from Streamlit)."""
-    return asyncio.run(ask_agent_async(agent, ctx, memory, user_message, top_k=top_k))
+    """Run one conversational turn synchronously using a reusable event loop."""
+    if loop is None or loop.is_closed():
+        loop = asyncio.new_event_loop()
+    return loop.run_until_complete(
+        ask_agent_async(agent, ctx, memory, user_message, top_k=top_k)
+    )

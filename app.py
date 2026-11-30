@@ -1,3 +1,4 @@
+import asyncio
 import random
 import streamlit as st
 from agent.search_agent import (
@@ -98,12 +99,14 @@ if articles:
 else:
     st.info("No headlines available. Try refreshing later.")
 
-# Initialize per-user agent, context, and memory
+# Initialize per-user agent, context, memory, and reusable event loop
 def init_chat_session():
     if "agent" not in st.session_state:
         st.session_state.agent = create_news_agent()
         st.session_state.ctx = create_agent_context(st.session_state.agent)
         st.session_state.memory = create_agent_memory(st.session_state.agent)
+    if "loop" not in st.session_state or st.session_state.loop.is_closed():
+        st.session_state.loop = asyncio.new_event_loop()
 
 if "messages" not in st.session_state:
     st.session_state.messages = []
@@ -125,18 +128,20 @@ with action_col:
             st.session_state.memory = create_agent_memory(st.session_state.agent)
         st.rerun()
 
-if not st.session_state.messages:
-    st.info(
-        'Try asking: "Show me the latest AI news", "What\'s happening in Egypt?", '
-        'or "Compare the latest AI developments in Egypt and France".'
-    )
+# Chat history container (always stays ABOVE the input bar)
+chat_container = st.container()
 
-# Display chat history
-for msg in st.session_state.messages:
-    with st.chat_message(msg["role"]):
-        st.markdown(msg["content"])
+with chat_container:
+    if not st.session_state.messages:
+        st.info(
+            'Try asking: "Show me the latest AI news", "What\'s happening in Egypt?", '
+            'or "Compare the latest AI developments in Egypt and France".'
+        )
+    for msg in st.session_state.messages:
+        with st.chat_message(msg["role"]):
+            st.markdown(msg["content"])
 
-# Chat input + No. of Articles selector beside the send bar
+# Chat input + No. of Articles selector (always stays at the BOTTOM)
 input_col, topk_col = st.columns([5, 1.4], vertical_alignment="bottom")
 with input_col:
     user_prompt = st.chat_input("Ask about the latest news, a topic, or a location...")
@@ -153,27 +158,29 @@ if user_prompt and user_prompt.strip():
     clean_prompt = user_prompt.strip()
     st.session_state.messages.append({"role": "user", "content": clean_prompt})
 
-    with st.chat_message("user"):
-        st.markdown(clean_prompt)
+    with chat_container:
+        with st.chat_message("user"):
+            st.markdown(clean_prompt)
 
-    with st.chat_message("assistant"):
-        with st.spinner("Searching news and analyzing articles..."):
-            try:
-                init_chat_session()
-                answer = ask_agent(
-                    st.session_state.agent,
-                    st.session_state.ctx,
-                    st.session_state.memory,
-                    clean_prompt,
-                    top_k=top_k,
-                )
-                st.markdown(answer)
-                st.session_state.messages.append(
-                    {"role": "assistant", "content": answer}
-                )
-            except Exception as e:
-                error_msg = f"Error: {e}"
-                st.error(error_msg)
-                st.session_state.messages.append(
-                    {"role": "assistant", "content": error_msg}
-                )
+        with st.chat_message("assistant"):
+            with st.spinner("Searching news and analyzing articles..."):
+                try:
+                    init_chat_session()
+                    answer = ask_agent(
+                        st.session_state.agent,
+                        st.session_state.ctx,
+                        st.session_state.memory,
+                        clean_prompt,
+                        top_k=top_k,
+                        loop=st.session_state.loop,
+                    )
+                    st.markdown(answer)
+                    st.session_state.messages.append(
+                        {"role": "assistant", "content": answer}
+                    )
+                except Exception as e:
+                    error_msg = f"Error: {e}"
+                    st.error(error_msg)
+                    st.session_state.messages.append(
+                        {"role": "assistant", "content": error_msg}
+                    )

@@ -11,7 +11,13 @@ def get_llm(**kwargs):
     from llama_index.llms.openai_like import OpenAILike
     groq_api_key = os.getenv("GROQ_API_KEY")
     if not groq_api_key:
-        raise ValueError("GROQ_API_KEY is missing from .env")
+        try:
+            import streamlit as st
+            groq_api_key = st.secrets.get("GROQ_API_KEY")
+        except Exception:
+            pass
+    if not groq_api_key:
+        raise ValueError("GROQ_API_KEY is missing from .env or Streamlit Secrets")
     kwargs.setdefault("context_window", 128000)
     kwargs.setdefault("max_tokens", 2048)
     return OpenAILike(

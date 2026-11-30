@@ -16,7 +16,8 @@ Available tools:
 - news_by_location(location, top_k=3): News about a specific country, city, or region (e.g., Egypt, France, Alexandria).
 
 Instructions:
-1. Choose the most appropriate tool for the user's request (or multiple tools when comparing topics/locations).
+1. ONLY call these exact three tools: `live_news_search`, `news_by_topics`, or `news_by_location`. NEVER invent or call any other tool name (such as `open_file`, `browse`, or `web_search`).
+2. Choose the most appropriate tool for the user's request (or multiple tools when comparing topics/locations).
 2. Default to top_k=3 articles and never request more than 5 articles per tool call.
 3. For follow-up questions about articles already retrieved in this conversation, answer from conversation memory without repeating the search unless new information is needed.
 4. Summarize the retrieved articles clearly with key points, titles, publishers, publication dates, and clickable original source links.
@@ -54,11 +55,24 @@ async def ask_agent_async(
 ) -> str:
     """Run one conversational turn asynchronously."""
     prompt = f"{user_message.strip()}\n\n[Use top_k={top_k} if calling a news search tool.]"
-    response = await agent.run(
-        user_msg=prompt,
-        ctx=ctx,
-        memory=memory,
-    )
+    try:
+        response = await agent.run(
+            user_msg=prompt,
+            ctx=ctx,
+            memory=memory,
+        )
+    except Exception as e:
+        if "tool call validation failed" in str(e).lower():
+            retry_prompt = (
+                f"{prompt} Only use live_news_search, news_by_topics, or news_by_location."
+            )
+            response = await agent.run(
+                user_msg=retry_prompt,
+                ctx=ctx,
+                memory=memory,
+            )
+        else:
+            raise
     return str(response).strip()
 
 def ask_agent(
